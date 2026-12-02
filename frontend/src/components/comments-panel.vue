@@ -1,6 +1,22 @@
 <template>
   <!-- Review comments of the audit: filters, tour (previous/next), threads -->
-  <div class="comments-panel column no-wrap full-height">
+  <div class="comments-panel column no-wrap full-height relative-position">
+    <!-- Edge of the panel: drag it (or arrow keys) to change the width of the panel, double click for the default width -->
+    <div
+      class="comments-panel__resize"
+      role="separator"
+      aria-orientation="vertical"
+      tabindex="0"
+      :aria-label="$t('comments.resize')"
+      :title="$t('comments.resize')"
+      :aria-valuenow="store.panelWidth"
+      :aria-valuemin="panelLimits.min"
+      :aria-valuemax="panelLimits.max"
+      @pointerdown="startResize"
+      @dblclick="store.setPanelWidth(panelLimits.default)"
+      @keydown.left.prevent="store.setPanelWidth(store.panelWidth + RESIZE_STEP)"
+      @keydown.right.prevent="store.setPanelWidth(store.panelWidth - RESIZE_STEP)"
+    />
     <q-toolbar class="bg-grey-2 text-grey-9">
       <q-icon name="mdi-comment-text-multiple-outline" size="sm" />
       <q-toolbar-title class="text-subtitle1">
@@ -77,7 +93,9 @@
       </div>
     </div>
 
-    <q-scroll-area class="col">
+    <!-- Content as wide as the panel (Quasar sizes it to its widest line): long titles end with an ellipsis, long words
+         of the quotes wrap, and the buttons on the right stay visible without a horizontal scroll -->
+    <q-scroll-area class="col" :content-style="fitWidth" :content-active-style="fitWidth">
       <div v-if="!list.length" class="q-pa-md text-grey-7">{{ $t('comments.none') }}</div>
       <template v-for="group of groups" :key="group.key">
         <div class="text-caption text-weight-bold text-grey-8 q-px-sm q-pt-sm ellipsis">{{ group.label }}</div>
@@ -160,12 +178,27 @@ import { defineComponent } from 'vue'
 import { Dialog, date } from 'quasar'
 
 import { $t } from '@/boot/i18n'
+import { PANEL_WIDTH } from '@/services/comments'
+
+const FIT_WIDTH = { width: '100%' }
+const RESIZE_STEP = 20 // Pixels per arrow key on the edge of the panel
 
 export default defineComponent({
   name: 'CommentsPanel',
 
   inject: {
     store: { from: 'auditComments' },
+  },
+
+  created() {
+    // Constants (not reactive)
+    this.fitWidth = FIT_WIDTH
+    this.panelLimits = PANEL_WIDTH
+    this.RESIZE_STEP = RESIZE_STEP
+  },
+
+  beforeUnmount() {
+    if (this.endResize) this.endResize()
   },
 
   data() {
@@ -213,6 +246,31 @@ export default defineComponent({
   },
 
   methods: {
+    // Drag of the edge of the panel, on its left: moved to the left, the panel widens. The pointer is captured by the
+    // edge, so the drag goes on over the editors of the page. Width kept in the browser at the end of the drag
+    startResize(event) {
+      if (event.button !== 0) return
+      if (this.endResize) this.endResize() // Drag whose end was lost
+      event.preventDefault()
+      const handle = event.currentTarget
+      const startX = event.clientX
+      const startWidth = this.store.panelWidth
+      const move = (e) => this.store.setPanelWidth(startWidth + startX - e.clientX, false)
+      this.endResize = () => {
+        handle.removeEventListener('pointermove', move)
+        handle.removeEventListener('pointerup', this.endResize)
+        handle.removeEventListener('pointercancel', this.endResize)
+        document.body.classList.remove('comments-panel-resizing')
+        this.endResize = null
+        this.store.setPanelWidth(this.store.panelWidth)
+      }
+      if (handle.setPointerCapture && event.pointerId !== undefined) handle.setPointerCapture(event.pointerId)
+      handle.addEventListener('pointermove', move)
+      handle.addEventListener('pointerup', this.endResize)
+      handle.addEventListener('pointercancel', this.endResize)
+      document.body.classList.add('comments-panel-resizing')
+    },
+
     async createComment() {
       if (this.creating || !this.draftText.trim()) return
       this.creating = true
@@ -276,6 +334,31 @@ export default defineComponent({
   cursor: pointer;
 }
 
+.comments-panel__resize {
+  position: absolute;
+  top: 0;
+  bottom: 0;
+  left: 0;
+  width: 6px;
+  z-index: 2;
+  cursor: col-resize;
+  touch-action: none;
+}
+
+.comments-panel__resize:hover,
+.comments-panel__resize:focus-visible,
+.comments-panel-resizing .comments-panel__resize {
+  outline: none;
+  background-color: var(--q-primary);
+  opacity: 0.5;
+}
+
+/* Drag of the edge of the panel: no text selected meanwhile */
+body.comments-panel-resizing {
+  cursor: col-resize;
+  user-select: none;
+}
+
 .comments-panel .comment-card--active {
   border-color: #ff9800;
   box-shadow: 0 0 0 1px #ff9800;
@@ -291,6 +374,7 @@ export default defineComponent({
   border-left: 3px solid #ffa000;
   padding-left: 6px;
   white-space: pre-line;
+  overflow-wrap: anywhere; /* URLs, payloads */
   max-height: 4.5em;
   overflow: hidden;
 }

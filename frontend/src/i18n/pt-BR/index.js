@@ -863,6 +863,7 @@ export default {
     },
     comments: {
         title: 'Comentários',
+        resize: 'Largura do painel: arrastar, setas do teclado, clique duplo para a largura padrão',
         commentField: 'Comentar este campo',
         commentSelection: 'Comentar',
         commentImage: 'Comentar esta imagem',

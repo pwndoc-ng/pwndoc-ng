@@ -287,7 +287,7 @@
       </q-btn>
     </q-page-sticky>
     <!-- Review comments of the audit -->
-    <q-drawer side="right" v-model="commentsStore.panelOpen" :width="380" bordered>
+    <q-drawer side="right" v-model="commentsStore.panelOpen" :width="commentsStore.panelWidth" bordered>
       <comments-panel />
     </q-drawer>
     <router-view :key="$route.fullPath" :frontEndAuditState="frontEndAuditState" :parentState="audit.state" :parentApprovals="audit.approvals"  :audit="audit" />
