@@ -1,5 +1,5 @@
 // services/comments.js: review comments store of an audit (targets, filters, labels, permissions, API calls)
-import { describe, it, expect, vi, beforeEach } from 'vitest'
+import { describe, it, expect, vi, beforeEach, afterEach } from 'vitest'
 import { Notify } from 'quasar'
 
 vi.mock('@/services/audit', () => ({
@@ -17,7 +17,7 @@ vi.mock('@/services/user', () => ({
 
 import AuditService from '@/services/audit'
 import UserService from '@/services/user'
-import { targetKey, createCommentsStore, FINDING_FIELD_TABS } from '@/services/comments'
+import { targetKey, createCommentsStore, FINDING_FIELD_TABS, PANEL_WIDTH } from '@/services/comments'
 
 const audit = {
   state: 'EDIT',
@@ -352,5 +352,59 @@ describe('createCommentsStore API calls', () => {
     await store.remove(comments[0])
     expect(AuditService.deleteComment).toHaveBeenCalledWith('a1', 'c1')
     expect(store.items).toEqual([])
+  })
+})
+
+describe('createCommentsStore width of the panel', () => {
+  const innerWidth = window.innerWidth
+  const setWindowWidth = (width) => Object.defineProperty(window, 'innerWidth', { value: width, configurable: true })
+
+  beforeEach(() => {
+    localStorage.clear()
+    setWindowWidth(2000)
+  })
+  afterEach(() => {
+    vi.restoreAllMocks()
+    localStorage.clear()
+    setWindowWidth(innerWidth)
+  })
+
+  it('starts at the default width, or at the width kept in the browser', () => {
+    expect(newStore().panelWidth).toBe(PANEL_WIDTH.default)
+    localStorage.setItem('commentsPanelWidth', '520')
+    expect(newStore().panelWidth).toBe(520)
+    localStorage.setItem('commentsPanelWidth', 'wide')
+    expect(newStore().panelWidth).toBe(PANEL_WIDTH.default)
+  })
+
+  it('bounds the width, at most half of the window', () => {
+    const store = newStore()
+    store.setPanelWidth(100)
+    expect(store.panelWidth).toBe(PANEL_WIDTH.min)
+    store.setPanelWidth(5000)
+    expect(store.panelWidth).toBe(PANEL_WIDTH.max)
+    setWindowWidth(1000)
+    store.setPanelWidth(700)
+    expect(store.panelWidth).toBe(500)
+    localStorage.setItem('commentsPanelWidth', '9000')
+    expect(newStore().panelWidth).toBe(500)
+  })
+
+  it('keeps the width in the browser only when asked (end of a drag)', () => {
+    const store = newStore()
+    store.setPanelWidth(450, false)
+    expect(store.panelWidth).toBe(450)
+    expect(localStorage.getItem('commentsPanelWidth')).toBeNull()
+    store.setPanelWidth(460.6)
+    expect(localStorage.getItem('commentsPanelWidth')).toBe('461')
+  })
+
+  it('works without storage (private window, blocked site data)', () => {
+    vi.spyOn(Storage.prototype, 'getItem').mockImplementation(() => { throw new Error('denied') })
+    vi.spyOn(Storage.prototype, 'setItem').mockImplementation(() => { throw new Error('denied') })
+    const store = newStore()
+    expect(store.panelWidth).toBe(PANEL_WIDTH.default)
+    store.setPanelWidth(500)
+    expect(store.panelWidth).toBe(500)
   })
 })

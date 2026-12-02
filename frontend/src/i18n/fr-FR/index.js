@@ -826,6 +826,7 @@ export default {
     },
     comments: {
         title: 'Commentaires',
+        resize: 'Largeur du panneau : glisser, flèches du clavier, double-clic pour la largeur par défaut',
         commentField: 'Commenter ce champ',
         commentSelection: 'Commenter',
         commentImage: 'Commenter cette image',

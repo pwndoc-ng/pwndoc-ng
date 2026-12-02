@@ -819,6 +819,7 @@ export default {
     },
     comments: {
         title: 'Comments',
+        resize: 'Width of the panel: drag, arrow keys, double click for the default width',
         commentField: 'Comment this field',
         commentSelection: 'Comment',
         commentImage: 'Comment this image',

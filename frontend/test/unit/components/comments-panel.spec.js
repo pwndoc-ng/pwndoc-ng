@@ -1,7 +1,7 @@
 // components/comments-panel.vue with the real comments store (services/comments.js), API mocked
 import { describe, it, expect, vi, beforeEach, afterEach } from 'vitest'
 import { mount, flushPromises } from '@vue/test-utils'
-import { QBtn, QBtnToggle, QChip } from 'quasar'
+import { QBtn, QBtnToggle, QChip, QScrollArea } from 'quasar'
 
 vi.mock('@/services/audit', () => ({
   default: { getComments: vi.fn(), createComment: vi.fn(), replyComment: vi.fn(), updateComment: vi.fn(), deleteComment: vi.fn() }
@@ -10,7 +10,7 @@ vi.mock('@/services/user', () => ({ default: { user: { id: 'me' }, isAllowed: vi
 
 import CommentsPanel from 'components/comments-panel'
 import AuditService from '@/services/audit'
-import { createCommentsStore } from '@/services/comments'
+import { createCommentsStore, PANEL_WIDTH } from '@/services/comments'
 import { mockDialog, mockNotify } from '../../helpers/quasar'
 
 const audit = {
@@ -295,5 +295,81 @@ describe('comments-panel new comment', () => {
     store.panelOpen = true
     await buttonByIcon('close').trigger('click')
     expect(store.panelOpen).toBe(false)
+  })
+})
+
+describe('comments-panel width', () => {
+  const innerWidth = window.innerWidth
+  const pointer = (type, clientX, extra = {}) => new MouseEvent(type, { clientX, button: 0, bubbles: true, cancelable: true, ...extra })
+  const handle = () => wrapper.find('.comments-panel__resize').element
+
+  beforeEach(() => {
+    localStorage.clear()
+    Object.defineProperty(window, 'innerWidth', { value: 1600, configurable: true })
+  })
+  afterEach(() => {
+    localStorage.clear()
+    Object.defineProperty(window, 'innerWidth', { value: innerWidth, configurable: true })
+  })
+
+  it('keeps the list as wide as the panel (no horizontal scroll hiding the buttons)', () => {
+    mountPanel(COMMENTS())
+    const scrollArea = wrapper.findComponent(QScrollArea)
+    expect(scrollArea.props('contentStyle')).toEqual({ width: '100%' })
+    expect(scrollArea.props('contentActiveStyle')).toEqual({ width: '100%' })
+  })
+
+  it('widens the panel when its edge is dragged to the left, and keeps the width at the end of the drag', () => {
+    mountPanel([])
+    handle().dispatchEvent(pointer('pointerdown', 1000))
+    expect(document.body.classList.contains('comments-panel-resizing')).toBe(true)
+    handle().dispatchEvent(pointer('pointermove', 900))
+    expect(store.panelWidth).toBe(PANEL_WIDTH.default + 100)
+    handle().dispatchEvent(pointer('pointermove', 1100))
+    expect(store.panelWidth).toBe(PANEL_WIDTH.min)
+    expect(localStorage.getItem('commentsPanelWidth')).toBeNull()
+    handle().dispatchEvent(pointer('pointermove', 950))
+    handle().dispatchEvent(pointer('pointerup', 950))
+    expect(store.panelWidth).toBe(PANEL_WIDTH.default + 50)
+    expect(localStorage.getItem('commentsPanelWidth')).toBe(String(PANEL_WIDTH.default + 50))
+    expect(document.body.classList.contains('comments-panel-resizing')).toBe(false)
+    // Drag ended: moves ignored
+    handle().dispatchEvent(pointer('pointermove', 500))
+    expect(store.panelWidth).toBe(PANEL_WIDTH.default + 50)
+  })
+
+  it('ignores the other buttons of the mouse', () => {
+    mountPanel([])
+    handle().dispatchEvent(pointer('pointerdown', 1000, { button: 2 }))
+    handle().dispatchEvent(pointer('pointermove', 900))
+    expect(store.panelWidth).toBe(PANEL_WIDTH.default)
+    expect(document.body.classList.contains('comments-panel-resizing')).toBe(false)
+  })
+
+  it('changes the width with the arrow keys, and goes back to the default width on a double click', async () => {
+    mountPanel([])
+    const edge = wrapper.find('.comments-panel__resize')
+    expect(edge.attributes('role')).toBe('separator')
+    expect(edge.attributes('tabindex')).toBe('0')
+    await edge.trigger('keydown', { key: 'ArrowLeft' })
+    await edge.trigger('keydown', { key: 'ArrowLeft' })
+    expect(store.panelWidth).toBe(PANEL_WIDTH.default + 40)
+    expect(edge.attributes('aria-valuenow')).toBe(String(PANEL_WIDTH.default + 40))
+    await edge.trigger('keydown', { key: 'ArrowRight' })
+    expect(store.panelWidth).toBe(PANEL_WIDTH.default + 20)
+    expect(localStorage.getItem('commentsPanelWidth')).toBe(String(PANEL_WIDTH.default + 20))
+    await edge.trigger('dblclick')
+    expect(store.panelWidth).toBe(PANEL_WIDTH.default)
+  })
+
+  it('ends the drag when the panel is closed meanwhile', () => {
+    mountPanel([])
+    handle().dispatchEvent(pointer('pointerdown', 1000))
+    handle().dispatchEvent(pointer('pointermove', 920))
+    wrapper.unmount()
+    wrapper = null
+    expect(document.body.classList.contains('comments-panel-resizing')).toBe(false)
+    expect(store.panelWidth).toBe(PANEL_WIDTH.default + 80)
+    expect(localStorage.getItem('commentsPanelWidth')).toBe(String(PANEL_WIDTH.default + 80))
   })
 })
