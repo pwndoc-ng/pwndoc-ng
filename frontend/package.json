@@ -42,7 +42,7 @@
     "quasar": "^2.35.2",
     "socket.io-client": "^4.8.4",
     "vue": "^3.5.45",
-    "vue-i18n": "^11.4.18",
+    "vue-i18n": "^11.4.25",
     "vue-router": "^4.6.4",
     "vue3-sticky-directive": "^0.0.2",
     "vuedraggable": "^4.1.0",
