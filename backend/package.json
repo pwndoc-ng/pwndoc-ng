@@ -39,7 +39,7 @@
     "image-size": "^2.1.0",
     "jsonwebtoken": "^9.0.3",
     "lodash": "^4.18.1",
-    "mongoose": "^8.24.8",
+    "mongoose": "^9.13.3",
     "node-cron": "^4.6.0",
     "otpauth": "^7.1.3",
     "pizzip": "^3.3.0",
